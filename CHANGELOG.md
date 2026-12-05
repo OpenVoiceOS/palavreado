@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.6a2](https://github.com/OpenVoiceOS/palavreado/tree/1.7.6a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.6a1...1.7.6a2)
+
+**Merged pull requests:**
+
+- test: let the e2e \_emit helper set a distinct context skill\_id [\#48](https://github.com/OpenVoiceOS/palavreado/pull/48) ([JarbasAl](https://github.com/JarbasAl))
+
 ## [1.7.6a1](https://github.com/OpenVoiceOS/palavreado/tree/1.7.6a1) (2026-09-18)
 
 [Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.5a2...1.7.6a1)
