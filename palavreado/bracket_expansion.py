@@ -14,18 +14,12 @@ import warnings
 from typing import List
 
 from ovos_spec_tools import expand
-from ovos_utils.log import deprecated
 
 from palavreado.version import VERSION_MAJOR
 
 _REMOVAL = f"{VERSION_MAJOR + 1}.0.0"
 
 
-@deprecated(
-    "palavreado.bracket_expansion.expand_parentheses is deprecated; "
-    "use ovos_spec_tools.expand instead.",
-    _REMOVAL,
-)
 def expand_parentheses(sent: str) -> List[str]:
     """Deprecated shim — delegates to :func:`ovos_spec_tools.expand`.
 
@@ -33,8 +27,8 @@ def expand_parentheses(sent: str) -> List[str]:
     from ``ovos_spec_tools`` directly.
     """
     warnings.warn(
-        "palavreado.bracket_expansion.expand_parentheses is deprecated; "
-        "use ovos_spec_tools.expand instead.",
+        "palavreado.bracket_expansion.expand_parentheses is deprecated and "
+        f"will be removed in {_REMOVAL}; use ovos_spec_tools.expand instead.",
         DeprecationWarning,
         stacklevel=2,
     )
