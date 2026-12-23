@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.8a1](https://github.com/OpenVoiceOS/palavreado/tree/1.7.8a1) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.7a1...1.7.8a1)
+
+**Merged pull requests:**
+
+- fix: import the core library without ovos-utils [\#60](https://github.com/OpenVoiceOS/palavreado/pull/60) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.7.7a1](https://github.com/OpenVoiceOS/palavreado/tree/1.7.7a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.6a3...1.7.7a1)
