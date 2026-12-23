@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.6a3](https://github.com/OpenVoiceOS/palavreado/tree/1.7.6a3) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.6a2...1.7.6a3)
+
+**Merged pull requests:**
+
+- test: use macrolanguage pairs at the distance bound [\#62](https://github.com/OpenVoiceOS/palavreado/pull/62) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.7.6a2](https://github.com/OpenVoiceOS/palavreado/tree/1.7.6a2) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.6a1...1.7.6a2)
