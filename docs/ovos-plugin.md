@@ -1,283 +1,98 @@
-# OVOS Pipeline Plugin
+# OpenVoiceOS pipeline plugins
+<!-- agent-hint
+covers: entry points, stage IDs, configuration, languages, differences from Adapt, the hierarchical plugin
+source: pyproject.toml, palavreado/opm.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/bus-messages.md
+-->
 
-palavreado ships `PalavreadoPipeline`, an OVOS pipeline plugin that replaces Adapt as the keyword intent engine. It responds to the same message-bus events as the Adapt plugin, so existing skills require no changes.
+This page tells you how the two pipeline plugins behave in OpenVoiceOS. The [README](../README.md) has the install command and the steps to add the stages.
 
-Source: `palavreado/opm.py`
+## The two plugins
 
----
-
-## Architecture
-
-```
-OVOS skill                         PalavreadoPipeline
-    │                                      │
-    │─── register_vocab ─────────────────►│  _vocab[lang][entity_type] += [entity_value]
-    │─── register_intent ────────────────►│  IntentCreator built + IntentContainer.add_intent
-    │─── detach_intent ──────────────────►│  IntentContainer.remove_intent
-    │─── detach_skill ───────────────────►│  remove all intents + vocab for skill_id prefix
-    │                                      │
-OVOS pipeline                              │
-    │─── utterance ───────────────────────►│  _match_intent (utterances, lang, message)
-    │                                      │    └─ per-lang IntentContainer.calc_intent
-    │◄── IntentHandlerMatch ───────────────│
-```
-
-Per-language `IntentContainer` instances are created at startup for each language in `lang` + `secondary_langs`.  Vocab and intents are segregated by language.
-
----
-
-## Entry point
-
-`pyproject.toml:38`
-
-```toml
-[project.entry-points."opm.pipeline"]
-palavreado = "palavreado.opm:PalavreadoPipeline"
-```
-
-OVOS loads this automatically when the package is installed with `pip install "palavreado[ovos]"`.
-
----
-
-## Class: `PalavreadoPipeline`
-
-`palavreado/opm.py:22`
-
-Inherits from `ConfidenceMatcherPipeline` (ovos-plugin-manager).  The three abstract methods (`match_high`, `match_medium`, `match_low`) are implemented using configurable confidence thresholds.
-
-### Constructor
-
-```python
-PalavreadoPipeline(
-    bus: MessageBusClient | FakeBus | None = None,
-    config: dict | None = None,
-)
-```
-
-Configuration is read from `mycroft.conf` via `ovos_config.config.Configuration()` under the key `"palavreado"`.  If `config` is passed explicitly, it takes priority.
-
-At startup:
-- `lang` and `secondary_langs` are read from the core OVOS config and standardised to BCP-47 tags.
-- One `IntentContainer` and one vocab dict are created per resolved language.
-- All seven bus event handlers are registered.
-
----
-
-## Bus events handled
-
-### `register_vocab`
-
-`palavreado/opm.py:74`
-
-Registers a keyword sample or regex entity.
-
-**Message data fields:**
-
-| Field | Type | Description |
+| Entry point | Class | Behaviour |
 |---|---|---|
-| `entity_value` | `str` | The natural-language word or phrase |
-| `entity_type` | `str` | Slot name the value belongs to |
-| `alias_of` | `str \| None` | If set, the value is registered under this entity type instead |
+| `palavreado` | `PalavreadoPipeline` | Matches all intents and keeps the best one. |
+| `ovos-palavreado-hierarchical-pipeline` | `HierarchicalPalavreadoPipeline` | Selects one skill from its keywords, then matches only the intents of that skill. |
 
-| Field | Type | Description |
+Both entry points are in the `opm.pipeline` group. To use a plugin, put its stage IDs in `intents.pipeline`. Write each ID with a hyphen before the level.
+
+| Plugin | Stage IDs |
+|---|---|
+| `palavreado` | `palavreado-high`, `palavreado-medium`, `palavreado-low` |
+| `ovos-palavreado-hierarchical-pipeline` | `ovos-palavreado-hierarchical-pipeline-high`, `ovos-palavreado-hierarchical-pipeline-medium`, `ovos-palavreado-hierarchical-pipeline-low` |
+
+OpenVoiceOS loads each installed pipeline plugin, also when `intents.pipeline` does not name it. To stop one of them, add its entry point name to `intents.blacklisted_pipelines`.
+
+## Configuration
+
+| Key | Default | Effect |
 |---|---|---|
-| `regex` | `str \| None` | Raw regex string. If present, `entity_value` is ignored |
-| `lang` | `str` | BCP-47 language tag |
+| `conf_high` | `0.65` | Lowest score for the high stage. |
+| `conf_med` | `0.45` | Lowest score for the medium stage. |
+| `conf_low` | `0.25` | Lowest score for the low stage. |
+| `max_words` | `50` | The plugin ignores an utterance with this number of words or more. |
 
-When `regex` is present: stored in `self._regexes[lang][entity_type]`.
-Otherwise: stored in `self._vocab[lang][entity_type]`.
+A value of `0` gives the default.
 
-### `register_intent`
+The `palavreado` plugin reads `intents.palavreado`. When that section is absent or empty, it reads a top-level `palavreado` section.
 
-`palavreado/opm.py:108`
-
-Builds a palavreado `IntentCreator` from an Adapt intent envelope and registers it.
-
-The intent envelope (created by `ovos_workshop.intents.open_intent_envelope`) carries:
-- `requires`: list of `(entity_type, entity_alias)` tuples for required slots
-- `optional`: list of `(entity_type, entity_alias)` tuples for optional slots
-- `at_least_one`: list of groups. Each group is a list of entity types, and at least one of them must match
-
-**Mapping to palavreado:**
-- `requires` → `creator.require(kw_type, vocab_samples)` + `creator.require_regex` if regexes exist
-- `optional` → `creator.optionally(kw_type, vocab_samples)` + `creator.optional_regex` if regexes exist
-- `at_least_one`: each group member is added as optional (best-effort). Exact group semantics are not enforced
-
-If the intent name is already registered (e.g. on skill reload), the `RuntimeError` from `add_intent` is caught and the registration is silently skipped.
-
-### `detach_intent`
-
-`palavreado/opm.py:154`
-
-Removes a single intent by name from all language containers.
-
-**Message data:** `intent_name` (str)
-
-### `detach_skill`
-
-`palavreado/opm.py:163`
-
-Removes all intents and vocabulary belonging to a skill.  Skill ownership is determined by the `skill_id` prefix convention: `intent_name.startswith(skill_id)` and `entity_type.startswith(skill_id)`.
-
-**Message data:** `skill_id` (str)
-
-### `intent.service.palavreado.get`
-
-`palavreado/opm.py:182`
-
-Debug/introspection endpoint.  Calculates the best intent for a single utterance and emits the result.
-
-**Request data:** `utterance` (str), `lang` (str)
-
-**Reply:** `intent.service.palavreado.reply` with `{"intent": <match_data or None>}`
-
-### `intent.service.palavreado.manifest.get`
-
-`palavreado/opm.py:191`
-
-Returns the list of all registered intents.
-
-**Reply:** `intent.service.palavreado.manifest` with `{"intents": [...]}`
-
-### `intent.service.palavreado.vocab.manifest.get`
-
-`palavreado/opm.py:196`
-
-Returns the list of all registered vocab items.
-
-**Reply:** `intent.service.palavreado.vocab.manifest` with `{"vocab": [...]}`
-
----
-
-## Confidence tiers
-
-`palavreado/opm.py:203`
-
-OVOS queries the pipeline at three confidence tiers in order of decreasing confidence.  Only the highest tier that returns a match is used.
-
-| Method | Fires when | Default threshold |
-|---|---|---|
-| `match_high` | `conf >= conf_high` | 0.65 |
-| `match_medium` | `conf >= conf_med` | 0.45 |
-| `match_low` | `conf >= conf_low` | 0.25 |
-
-Each method calls the same internal `_match_intent` and filters on the threshold.
-
----
-
-## `_match_intent`
-
-`palavreado/opm.py:229`
-
-Internal method that drives actual matching.
-
-```python
-_match_intent(
-    utterances: tuple[str, ...],
-    lang: str | None = None,
-    message: str | None = None,    # serialised Message
-) -> IntentHandlerMatch | None
-```
-
-1. Deserialise the message and look up the session via `SessionManager.get`.
-2. Filter out utterances longer than `max_words`.
-3. Resolve the language via `_resolve_lang` (BCP-47 closest-match with `langcodes`).
-4. For each utterance, call `_calc_palavreado_intent` and keep the best result.
-5. Check session blacklists (`sess.blacklisted_intents`, `sess.blacklisted_skills`).
-6. Return `IntentHandlerMatch(match_type=name, match_data=result, skill_id=name.split(":")[0], utterance=...)`.
-
----
-
-## Language resolution
-
-`palavreado/opm.py:282`
-
-```python
-def _resolve_lang(self, lang: str) -> str | None:
-```
-
-Uses `langcodes.closest_match` to find the closest registered language container.  Returns `None` (skip matching) if the closest match distance is 10 or more (no reasonable language match).
-
----
-
-## `mycroft.conf` configuration
-
-palavreado reads its configuration from the `"palavreado"` section of `mycroft.conf` (or `ovos.conf`).  All keys are optional.
+The hierarchical plugin reads `intents.ovos-palavreado-hierarchical-pipeline`. When that section is absent or empty, it reads the same sections as the `palavreado` plugin. The class reads `intents.palavreado_hierarchical` only when code constructs it with no `config`. OpenVoiceOS always passes one.
 
 ```json
 {
   "intents": {
-    "palavreado": {
+    "ovos-palavreado-hierarchical-pipeline": {
       "conf_high": 0.65,
-      "conf_med":  0.45,
-      "conf_low":  0.25,
+      "conf_med": 0.45,
+      "conf_low": 0.25,
       "max_words": 50
     }
   }
 }
 ```
 
-See [Configuration](configuration.md) for the full key reference.
+## Languages
 
-**Note:** `lang` and `secondary_langs` are read from the top-level OVOS config, not from the `palavreado` section.
+The plugins keep one set of intents for `lang` and one for each entry of `secondary_langs`. These two keys are top-level keys of `mycroft.conf`. Without `lang`, the plugins use `en-US`.
 
----
+For an utterance, and for a registration, the plugin selects the configured language that is closest to the language tag. It accepts a regional variant, such as `pt-BR` for `pt-PT`, and a member of a macrolanguage, such as `arz` for `ar`. It rejects an unrelated language, such as `es` for `fr`. The plugin then does not store the registration or match the utterance.
 
-## Comparison with Adapt
+[What it matches](matching.md#languages-and-words) tells you how words match in each language.
 
-Both engines are keyword-based parsers.  They process the same `register_vocab` / `register_intent` bus messages.
+## Context
 
-| Feature | palavreado | Adapt |
-|---|---|---|
-| Required vocabulary slots | Yes | Yes |
-| Optional vocabulary slots | Yes | Yes |
-| Regex entity slots | Yes | Yes |
-| `at_least_one` groups | Partial (treated as optional) | Full |
-| Contiguous multi-word match | Yes (quality 1.0) | Yes |
-| Non-contiguous multi-word match | Yes (quality 0.8) | Yes |
+An intent can declare `requires_context` and `excludes_context`. The plugin checks them against the context of the session. A key belongs to the skill of the intent, unless the declaration gives it the `shared` scope.
 
-| Feature | palavreado | Adapt |
-|---|---|---|
-| Plural/apostrophe normalisation | Yes (lemmatizer) | Partial |
-| Remainder penalty | Yes | No |
-| Coverage/slot bonuses | Yes | No |
-| Confidence range | 0.0 to 1.0 | 0.0 to 1.0 |
-| Median match latency | ~0.58 ms | ~0.20 ms |
-| Accuracy (benchmark) | 81.7% | 80.3% |
-| Recall (benchmark) | 94.0% | 90.3% |
+When the session has a live text value whose name is equal to a keyword name of an intent, that value can fill the keyword. A value from the utterance has priority.
 
-Adapt is approximately 3× faster on the benchmark dataset.  palavreado has higher recall and slightly better overall accuracy.
+## Differences from Adapt
 
----
+The plugins read the registration messages that the Adapt pipeline reads. They do not behave the same in these cases:
 
-## Migration notes
+- The match data holds the values under `keywords`, as lists. It has no key for each vocabulary name. A skill handler that reads `message.data.get("<vocabulary name>")` does not get the value that the plugin found.
+- Regex vocabulary of a skill (`.rx` files and `register_regex`) has no effect. An intent that requires an entity that only a regex defines does not match.
+- palavreado does not enforce a `one_of` group. Each vocabulary of the group is optional. An intent that has only `one_of` groups, and no required vocabulary, never matches.
+- The `utterance` in the match data is the normalised text. An apostrophe is a space there.
+- Excluded vocabulary takes effect only when it arrives in `ovos.intent.register.keyword`.
+- The score has a different formula. See [the score](matching.md#the-score).
+- The plugin checks only the best intent of an utterance. When that intent is disabled, blacklisted by the session or blocked by a context rule, the plugin does not try the second intent.
 
-**Skills written for Adapt work without modification.**  The bus event interface is identical.
+## The hierarchical plugin
 
-If you are switching from Adapt to palavreado at the pipeline level:
+The hierarchical plugin takes the text before the `:` of an intent name as the skill. It has the differences above, and these:
 
-1. Install: `pip install "palavreado[ovos]"`
-2. Add to `mycroft.conf`:
+- It ignores excluded vocabulary.
+- When the session has a live context value for a keyword name of a registered intent, it returns no match.
 
-```json
-{
-  "intents": {
-    "pipeline": ["palavreado-high", "palavreado-medium", "palavreado-low", ...]
-  }
-}
-```
+## An intent does not match
 
-3. Remove or reorder Adapt pipeline entries.
-
-The `at_least_one` group semantics are not fully equivalent: palavreado treats each member as an optional slot rather than enforcing the group constraint.  Skills that rely on exact `at_least_one` behaviour may see different results.
+1. Make sure that the stage IDs are in `intents.pipeline`.
+2. Make sure that the language of the utterance is in `lang` or `secondary_langs`.
+3. Ask the plugin for the match and for its intent list. See [the queries](bus-messages.md#queries).
+4. Read [the differences from Adapt](#differences-from-adapt).
+5. Look at the score. A long utterance with few keywords gets a lower score.
 
 ---
-
-## `shutdown`
-
-`palavreado/opm.py:289`
-
-Removes all bus event handlers registered in `__init__`.  Called automatically by the OVOS plugin lifecycle.
-
----
-[← Context Gating](context-gating.md) · [Home](index.md) · [Configuration →](configuration.md)
+[← Prev](library.md) · [Home](index.md) · [Next →](bus-messages.md)
