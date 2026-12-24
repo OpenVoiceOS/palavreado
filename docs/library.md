@@ -111,7 +111,7 @@ container.calc_intent("please do not play music")["name"]   # None
 container.calc_intent("play some music")["name"]            # "play"
 ```
 
-An excluded word matches whole words and ignores case. palavreado does not normalise it, and the plural rule does not apply. So an excluded word with an apostrophe never matches.
+An excluded word or phrase matches whole words and ignores case. For a single word, only spaces separate the words of the utterance. So `stop` does not block `stop, play music`. palavreado does not normalise an excluded word, and the plural rule does not apply. So an excluded word with an apostrophe never matches.
 
 ## Group intents in domains
 

@@ -21,12 +21,14 @@ This page lists the messages that the two pipeline plugins read and send. An int
 | `ovos.intent.enable` | `skill_id`, `intent_name` | Enables a disabled intent. |
 | `ovos.intent.disable` | `skill_id`, `intent_name` | Disables an intent and keeps it. |
 
+The `palavreado` plugin keeps the `excluded` words of an intent name when a message replaces or removes the intent. A later registration with that name has these words and its own.
+
 In `ovos.intent.register.keyword`, each item of `required`, `optional`, `one_of` and `excluded` is a `{"name": ..., "samples": [...]}` object, and `one_of` is a list of groups. The plugin rejects a registration with a warning in these cases:
 
 - `skill_id` or `intent_name` is missing.
 - `required` and `one_of` are both empty.
 - A vocabulary has no name or no samples.
-- A vocabulary name is in two roles of `required`, `optional` and `one_of`.
+- A vocabulary name occurs more than one time in `required` and `optional`, or it is in one of them and also in `one_of`.
 - No configured language is close to `lang`.
 
 A message that needs `skill_id` must carry it in its data. The plugin does not take it from the message context.
@@ -40,15 +42,17 @@ The plugins do not read template registrations (`ovos.intent.register.template`)
 | Message type | Data that the plugin reads | Effect |
 |---|---|---|
 | `register_vocab` | `entity_value`, `entity_type`, `alias_of`, `regex`, `lang` | Adds a word to a vocabulary. With `alias_of`, the word goes into the vocabulary of that name. With `regex`, the plugin stores the pattern under `entity_type`. |
-| `register_intent` | the Adapt intent: `name`, `requires`, `optional`, `at_least_one`, `requires_context`, `excludes_context` | Adds an intent from the vocabulary that the plugin has at that time. |
+| `register_intent` | the Adapt intent: `name`, `requires`, `optional`, `at_least_one`, `requires_context`, `excludes_context`; and `lang` | Adds an intent from the vocabulary that the plugin has at that time. |
 | `detach_intent` | `intent_name` | Removes an intent. |
-| `detach_skill` | `skill_id` | Removes the intents and vocabulary of a skill. |
+| `detach_skill` | `skill_id` | Removes the intents of a skill, and the vocabulary whose name starts with the `skill_id`. |
 
 Send `register_vocab` before the `register_intent` that uses it. A second `register_intent` with the same name keeps the slots of the first one.
 
 A regex message without `entity_type` has no effect on an intent.
 
 The `palavreado` plugin finds the intents of a skill by the start of their names. A `skill_id` that is the start of another `skill_id` removes the intents of both skills.
+
+An OpenVoiceOS skill starts its vocabulary names with its `skill_id`. In that prefix, `_` replaces each character that is not a letter or a digit. So `detach_skill` keeps the vocabulary of a `skill_id` that has a `-` or a `.`.
 
 ## Queries
 
