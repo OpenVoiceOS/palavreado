@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.8a2](https://github.com/OpenVoiceOS/palavreado/tree/1.7.8a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.8a1...1.7.8a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#67](https://github.com/OpenVoiceOS/palavreado/pull/67) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.7.8a1](https://github.com/OpenVoiceOS/palavreado/tree/1.7.8a1) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/palavreado/compare/1.7.7a1...1.7.8a1)
