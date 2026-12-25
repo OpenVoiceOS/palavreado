@@ -112,7 +112,9 @@ Each filled slot gives points. palavreado then adjusts the total.
 | Bonus, multiplied by the share of words that the slots used | `0.05` |
 | Bonus, multiplied by the number of `keywords` entries divided by the number of slots | `0.05` |
 
-A comma, a full stop, a question mark or an exclamation mark that is attached to a word counts as a word that no slot used. It does not add to the number of words of the utterance. `utterance_remainder` contains the mark.
+A comma, a full stop, a question mark or an exclamation mark that is attached to a word counts as a word that no slot used. It does not add to the number of words of the utterance. `utterance_remainder` contains the mark. The exception is a mark inside the value of a named group of a regex or an autoregex pattern: the slot then uses the mark.
+
+A regex or an autoregex pattern that fills a slot also uses each word that is equal to the slot name. For example, a slot `number` with the pattern `* number {number:int}` leaves `i want` from `i want number 3`. A `_` divides a slot name into words, and each of these words counts. A regex with no named group uses only the words of the slot name. The other words of the text that it matched stay unused, unless a different slot uses them.
 
 The final score is between 0 and 1.
 
