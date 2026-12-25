@@ -112,6 +112,8 @@ Each filled slot gives points. palavreado then adjusts the total.
 | Bonus, multiplied by the share of words that the slots used | `0.05` |
 | Bonus, multiplied by the number of `keywords` entries divided by the number of slots | `0.05` |
 
+A comma, a full stop, a question mark or an exclamation mark that is attached to a word counts as a word that no slot used. It does not add to the number of words of the utterance. `utterance_remainder` contains the mark.
+
 The final score is between 0 and 1.
 
 For the `lights_off` example of the [README](../README.md), the two required slots give `1.0`. The utterance has 8 words, and the slots do not use 5 of them. The score is `1.0 - 0.2 × 5/8 + 0.05 × 3/8 + 0.05 × 2/2`, which rounds to `0.9438`.

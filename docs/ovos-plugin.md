@@ -73,6 +73,7 @@ The plugins read the registration messages that the Adapt pipeline reads. They d
 
 - The match data holds the values under `keywords`, as lists. It has no key for each vocabulary name. A skill handler that reads `message.data.get("<vocabulary name>")` does not get the value that the plugin found.
 - Regex vocabulary of a skill (`.rx` files and `register_regex`) has no effect. An intent that requires an entity that only a regex defines does not match.
+- In `register_vocab`, Adapt reads `alias_of` as the word that the alias stands for, and the alias stays in the vocabulary `entity_type`. palavreado reads `alias_of` as a vocabulary name. So an alias from that message does not match an intent from `register_intent`. The `ovos-workshop` prereleases from 9.3.0a1 also put the aliases in the samples of `ovos.intent.register.keyword`, and those samples match. `ovos-workshop` does not send that message when a vocabulary of the intent has no samples.
 - palavreado does not enforce a `one_of` group. Each vocabulary of the group is optional. An intent that has only `one_of` groups, and no required vocabulary, never matches.
 - The `utterance` in the match data is the normalised text. An apostrophe is a space there.
 - Excluded vocabulary takes effect only when it arrives in `ovos.intent.register.keyword`.
